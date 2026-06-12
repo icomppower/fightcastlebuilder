@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏰 FightCastleBuilder — Desert Stronghold</title>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a120a; font-family: 'Trebuchet MS', Verdana, sans-serif; user-select: none; }
+  #renderCanvas { width: 100%; height: 100%; display: block; outline: none; }
+
+  .hud { position: absolute; color: #f3e2c0; z-index: 10; }
+
+  #topBar {
+    top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; gap: 18px; padding: 0 14px;
+    background: linear-gradient(#3a2a16ee, #2a1d0fee);
+    border-bottom: 2px solid #8a6a3a; font-size: 15px;
+  }
+  #topBar .res { display: flex; align-items: center; gap: 5px; min-width: 86px; }
+  #topBar .res b { color: #ffe9b0; font-variant-numeric: tabular-nums; }
+  #waveInfo { margin-left: auto; text-align: right; font-size: 13px; color: #ffcf8a; }
+  #waveInfo b { color: #ff9a5a; }
+
+  #bottomBar {
+    bottom: 0; left: 0; right: 0; padding: 6px 10px;
+    display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;
+    background: linear-gradient(#2a1d0fee, #3a2a16ee);
+    border-top: 2px solid #8a6a3a;
+  }
+  .palBtn {
+    background: #4a371d; border: 1px solid #8a6a3a; border-radius: 6px;
+    color: #f3e2c0; padding: 5px 9px; cursor: pointer; font-size: 12px; text-align: center;
+    transition: background .12s, transform .05s;
+  }
+  .palBtn:hover { background: #6a522c; }
+  .palBtn.sel { background: #9a7a3a; border-color: #ffd98a; color: #fff; }
+  .palBtn .ic { font-size: 18px; display: block; }
+  .palBtn .cost { display: block; font-size: 10px; color: #cdb285; }
+
+  #sidePanel {
+    top: 56px; right: 10px; width: 215px;
+    background: #2a1d0fdd; border: 1px solid #8a6a3a; border-radius: 8px;
+    padding: 10px; font-size: 13px;
+  }
+  #sidePanel h3 { font-size: 14px; color: #ffe9b0; margin-bottom: 6px; }
+  #selInfo { min-height: 52px; line-height: 1.5; color: #e8d3aa; }
+  #selInfo .hpbar { height: 8px; background: #511; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  #selInfo .hpbar i { display: block; height: 100%; background: #6c4; }
+  .trainBtn {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+    background: #4a371d; border: 1px solid #8a6a3a; border-radius: 6px;
+    color: #f3e2c0; padding: 5px 8px; margin-top: 5px; cursor: pointer; font-size: 12px;
+  }
+  .trainBtn:hover { background: #6a522c; }
+  .trainBtn .cost { color: #cdb285; font-size: 11px; }
+  #selectAllBtn { margin-top: 8px; width: 100%; background: #2d4a1d; border-color: #6a8a3a; }
+  #selectAllBtn:hover { background: #3f6428; }
+
+  #minimap {
+    bottom: 86px; left: 10px; border: 2px solid #8a6a3a; border-radius: 4px;
+    background: #000; cursor: crosshair;
+  }
+
+  #hint {
+    bottom: 86px; right: 10px; font-size: 11px; color: #cdb285cc;
+    background: #2a1d0faa; padding: 6px 9px; border-radius: 6px; max-width: 240px; line-height: 1.6;
+  }
+
+  #toasts { top: 60px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  .toast {
+    background: #3a2a16ee; border: 1px solid #caa55a; color: #ffe9b0; border-radius: 6px;
+    padding: 6px 16px; font-size: 14px; animation: toastFade 3s forwards;
+  }
+  .toast.bad { border-color: #c55; color: #ffb0a0; }
+  @keyframes toastFade { 0% { opacity: 0; transform: translateY(-8px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+  #gameOver {
+    display: none; position: absolute; inset: 0; z-index: 50;
+    background: #000a; align-items: center; justify-content: center; flex-direction: column; gap: 18px;
+  }
+  #gameOver h1 { font-size: 52px; color: #ffe9b0; text-shadow: 0 3px 12px #000; }
+  #gameOver button {
+    font-size: 18px; padding: 10px 28px; background: #9a7a3a; color: #fff;
+    border: 2px solid #ffd98a; border-radius: 8px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+
+<div id="topBar" class="hud">
+  <span class="res">🪙 <b id="resGold">0</b></span>
+  <span class="res">🍖 <b id="resFood">0</b></span>
+  <span class="res">🪵 <b id="resWood">0</b></span>
+  <span class="res">🪨 <b id="resStone">0</b></span>
+  <span id="waveInfo">Wave <b id="waveNum">0</b> — next in <b id="waveTimer">60</b>s</span>
+</div>
+
+<div id="bottomBar" class="hud"></div>
+
+<div id="sidePanel" class="hud">
+  <h3>Selection</h3>
+  <div id="selInfo">Nothing selected.<br>Left-click a unit or building.</div>
+  <h3 style="margin-top:10px">Train Troops <span style="font-size:11px;color:#cdb285">(needs Barracks)</span></h3>
+  <div id="trainBtns"></div>
+  <button class="trainBtn" id="selectAllBtn">🚩 Select All Troops <span class="cost">[A]</span></button>
+</div>
+
+<canvas id="minimap" class="hud" width="160" height="160"></canvas>
+
+<div id="hint" class="hud">
+  <b>Left-click</b> select / place building<br>
+  <b>Right-click</b> move &amp; attack order<br>
+  <b>Middle-drag / arrows</b> pan • <b>scroll</b> zoom<br>
+  <b>A</b> select all troops • <b>Esc</b> cancel
+</div>
+
+<div id="toasts" class="hud"></div>
+
+<div id="gameOver">
+  <h1 id="gameOverTitle">Victory!</h1>
+  <div id="gameOverSub" style="color:#e8d3aa;font-size:18px"></div>
+  <button onclick="location.reload()">⚔️ Play Again</button>
+</div>
+
+<script>
+'use strict';
+// ============================================================
+// FightCastleBuilder — Stronghold Crusader-style desert RTS
+// Single file, Babylon.js CDN, all assets procedural.
+// ============================================================
+
+const GRID = 20, TILE = 2, HALF = GRID * TILE / 2;
+const AGGRO = 8;
+
+const tileToWorld = i => (i - GRID / 2 + 0.5) * TILE;
+const worldToTile = x => Math.floor(x / TILE + GRID / 2);
+const inGrid = (i, j) => i >= 0 && j >= 0 && i < GRID && j < GRID;
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+const BUILDINGS = {
+  keep:     { name: 'Castle Keep', icon: '🏰', cost: { gold: 100, wood: 100, stone: 100 }, hp: 1200, size: 2 },
+  wall:     { name: 'Wall',        icon: '🧱', cost: { wood: 5, stone: 10 },  hp: 260, size: 1 },
+  tower:    { name: 'Tower',       icon: '🗼', cost: { stone: 40, wood: 10 }, hp: 420, size: 1, attack: { range: 10, dmg: 7, cd: 1.4 } },
+  granary:  { name: 'Granary',     icon: '🏚️', cost: { wood: 20 },            hp: 180, size: 1, income: { food: 2 } },
+  farm:     { name: 'Farm',        icon: '🌾', cost: { wood: 15 },            hp: 120, size: 1, income: { food: 6 } },
+  quarry:   { name: 'Quarry',      icon: '⛏️', cost: { wood: 25 },            hp: 180, size: 1, income: { stone: 5 }, note: '2× on rock' },
+  barracks: { name: 'Barracks',    icon: '⚔️', cost: { wood: 30, stone: 20 }, hp: 340, size: 1 },
+  market:   { name: 'Market',      icon: '🏪', cost: { wood: 25, gold: 20 },  hp: 220, size: 1, income: { gold: 8, wood: 2 } },
+};
+
+const UNITS = {
+  spearman: { name: 'Spearman', icon: '🗡️', cost: { gold: 20, food: 10 }, hp: 70,  dmg: 9,  range: 1.6, cd: 1.0, speed: 3.0 },
+  archer:   { name: 'Archer',   icon: '🏹', cost: { gold: 30, food: 10 }, hp: 50,  dmg: 7,  range: 9,   cd: 1.3, speed: 3.2, projectile: 'arrow' },
+  knight:   { name: 'Knight',   icon: '🐎', cost: { gold: 60, food: 20 }, hp: 150, dmg: 16, range: 1.8, cd: 1.1, speed: 4.5 },
+  catapult: { name: 'Catapult', icon: '☄️', cost: { gold: 80, wood: 40 }, hp: 110, dmg: 14, bldgMult: 4, range: 12, cd: 3.0, speed: 1.6, projectile: 'stone' },
+};
+
+// ---------------- Engine / scene ----------------
+const canvas = document.getElementById('renderCanvas');
+const engine = new BABYLON.Engine(canvas, true, { stencil: true });
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.93, 0.80, 0.58, 1); // hazy desert sky
+
+const camera = new BABYLON.ArcRotateCamera('cam', -Math.PI / 4, Math.PI / 3.4, 38,
+  new BABYLON.Vector3(tileToWorld(3), 0, tileToWorld(3)), scene);
+camera.minZ = 0.5;
+
+const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0.3, 1, 0.2), scene);
+hemi.intensity = 0.55;
+hemi.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
+hemi.groundColor = new BABYLON.Color3(0.45, 0.33, 0.2);
+
+const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.6, -1, 0.4), scene);
+sun.position = new BABYLON.Vector3(35, 55, -25);
+sun.intensity = 0.95;
+sun.diffuse = new BABYLON.Color3(1, 0.92, 0.74);
+
+const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
+shadowGen.useBlurExponentialShadowMap = true;
+shadowGen.blurKernel = 16;
+shadowGen.setDarkness(0.45);
+
+const fogPlane = BABYLON.MeshBuilder.CreateGround('outerSand', { width: 220, height: 220 }, scene);
+fogPlane.position.y = -0.3;
+const outerMat = new BABYLON.StandardMaterial('outerMat', scene);
+outerMat.diffuseColor = new BABYLON.Color3(0.78, 0.62, 0.38);
+outerMat.specularColor = BABYLON.Color3.Black();
+fogPlane.material = outerMat;
+fogPlane.isPickable = false;
+
+// ---------------- Materials ----------------
+const matCache = {};
+function mat(name, r, g, b, emissive) {
+  if (matCache[name]) return matCache[name];
+  const m = new BABYLON.StandardMaterial(name, scene);
+  m.diffuseColor = new BABYLON.Color3(r, g, b);
+  m.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+  if (emissive) m.emissiveColor = new BABYLON.Color3(r * emissive, g * emissive, b * emissive);
+  matCache[name] = m;
+  return m;
+}
+const M = {
+  sand:  mat('sand', 0.86, 0.71, 0.45),
+  sand2: mat('sand2', 0.82, 0.66, 0.40),
+  rock:  mat('rock', 0.62, 0.55, 0.46),
+  water: mat('water', 0.22, 0.48, 0.66, 0.25),
+  grass: mat('grass', 0.42, 0.58, 0.28),
+  stoneP: mat('stoneP', 0.78, 0.74, 0.66),  // player masonry
+  stoneE: mat('stoneE', 0.72, 0.56, 0.48),  // enemy masonry (reddish)
+  wood:  mat('wood', 0.55, 0.38, 0.20),
+  roofP: mat('roofP', 0.25, 0.40, 0.65),
+  roofE: mat('roofE', 0.62, 0.20, 0.16),
+  crops: mat('crops', 0.72, 0.66, 0.25),
+  bodyP: mat('bodyP', 0.30, 0.45, 0.75),
+  bodyE: mat('bodyE', 0.75, 0.26, 0.20),
+  skin:  mat('skin', 0.85, 0.65, 0.48),
+  dark:  mat('dark', 0.20, 0.16, 0.12),
+  hpBg:  mat('hpBg', 0.15, 0.05, 0.05, 0.8),
+  hpFg:  mat('hpFg', 0.25, 0.80, 0.25, 0.9),
+  ghostOk:  mat('ghostOk', 0.2, 0.9, 0.3, 0.9),
+  ghostBad: mat('ghostBad', 0.9, 0.2, 0.2, 0.9),
+  ring: mat('ring', 0.3, 1.0, 0.4, 1.0),
+  palm: mat('palm', 0.30, 0.50, 0.22),
+};
+M.water.alpha = 0.85;
+M.ghostOk.alpha = 0.45; M.ghostBad.alpha = 0.45;
+
+// ---------------- Terrain ----------------
+// grid[i][j] = { type: 'sand'|'rock'|'oasis', building: null|building }
+const grid = [];
+for (let i = 0; i < GRID; i++) { grid[i] = []; for (let j = 0; j < GRID; j++) grid[i][j] = { type: 'sand', building: null }; }
+
+function blob(ci, cj, r, type) {
+  for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+    const d = Math.hypot(i - ci, j - cj) + Math.random() * 1.4 - 0.7;
+    if (d < r) grid[i][j].type = type;
+  }
+}
+blob(10 + (Math.random() * 4 - 2) | 0, 9 + (Math.random() * 4 - 2) | 0, 2.4, 'oasis');
+blob(5, 13, 2.2, 'rock');
+blob(14, 6, 2.4, 'rock');
+blob(9, 17, 1.7, 'rock');
+// Keep corners clear for the two castles
+for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+  if ((i < 7 && j < 7) || (i > 12 && j > 12)) grid[i][j].type = (grid[i][j].type === 'oasis') ? 'sand' : grid[i][j].type;
+  if ((i < 6 && j < 6) || (i > 13 && j > 13)) grid[i][j].type = 'sand';
+}
+
+const tileMeshes = [];
+for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+  const t = grid[i][j];
+  const box = BABYLON.MeshBuilder.CreateBox(`tile_${i}_${j}`, { width: TILE, depth: TILE, height: 0.4 }, scene);
+  box.position.set(tileToWorld(i), t.type === 'oasis' ? -0.32 : -0.2, tileToWorld(j));
+  box.material = t.type === 'oasis' ? M.water : t.type === 'rock' ? M.rock : ((i + j) % 2 ? M.sand : M.sand2);
+  box.receiveShadows = true;
+  box.metadata = { tile: { i, j } };
+  tileMeshes.push(box);
+  if (t.type === 'rock' && Math.random() < 0.5) {
+    const r = BABYLON.MeshBuilder.CreateSphere('rk', { diameter: 0.5 + Math.random() * 0.6, segments: 4 }, scene);
+    r.position.set(tileToWorld(i) + Math.random() - 0.5, 0.1, tileToWorld(j) + Math.random() - 0.5);
+    r.material = M.rock; r.isPickable = false;
+    shadowGen.addShadowCaster(r);
+  }
+}
+// palms around the oasis
+for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+  if (grid[i][j].type !== 'oasis' || Math.random() > 0.3) continue;
+  const root = new BABYLON.TransformNode('palmRoot', scene);
+  root.position.set(tileToWorld(i) + Math.random() - 0.5, 0, tileToWorld(j) + Math.random() - 0.5);
+  const trunk = BABYLON.MeshBuilder.CreateCylinder('palmT', { height: 1.6, diameterBottom: 0.22, diameterTop: 0.12 }, scene);
+  trunk.position.y = 0.8; trunk.parent = root; trunk.material = M.wood; trunk.isPickable = false;
+  const top = BABYLON.MeshBuilder.CreateSphere('palmL', { diameterX: 1.5, diameterY: 0.5, diameterZ: 1.5, segments: 5 }, scene);
+  top.position.y = 1.7; top.parent = root; top.material = M.palm; top.isPickable = false;
+  shadowGen.addShadowCaster(trunk); shadowGen.addShadowCaster(top);
+}
+
+// ---------------- Game state ----------------
+const state = {
+  res: { gold: 150, food: 150, wood: 120, stone: 80 },
+  buildings: [],
+  units: [],
+  projectiles: [],
+  wave: 0,
+  nextWave: 60,
+  time: 0,
+  incomeTimer: 0,
+  gameOver: false,
+  buildMode: null,         // building key while placing
+  selected: [],            // entities (units or buildings)
+};
+
+function entityPos(e) { return e.isBuilding ? e.center : e.pos; }
+
+// ---------------- Health bars ----------------
+function makeHealthBar(parent, y, width) {
+  const root = new BABYLON.TransformNode('hpRoot', scene);
+  root.parent = parent;
+  root.position.y = y;
+  const bg = BABYLON.MeshBuilder.CreateBox('hpbg', { width: width, height: 0.13, depth: 0.04 }, scene);
+  bg.parent = root; bg.material = M.hpBg; bg.isPickable = false;
+  const fg = BABYLON.MeshBuilder.CreateBox('hpfg', { width: width, height: 0.10, depth: 0.05 }, scene);
+  fg.parent = root; fg.material = M.hpFg; fg.isPickable = false;
+  return { root, fg, width, visible: true };
+}
+function updateHealthBar(e) {
+  if (!e.bar) return;
+  const ratio = Math.max(0, e.hp / e.maxHp);
+  e.bar.fg.scaling.x = Math.max(0.001, ratio);
+  e.bar.fg.position.x = -(1 - ratio) * e.bar.width / 2;
+  const show = ratio < 1 || !e.isBuilding;
+  e.bar.root.setEnabled(show);
+}
+function faceBarsToCamera() {
+  const cp = camera.position;
+  for (const u of state.units) {
+    if (u.bar) u.bar.root.rotation.y = Math.atan2(cp.x - u.root.position.x, cp.z - u.root.position.z);
+  }
+  for (const b of state.buildings) {
+    if (b.bar) b.bar.root.rotation.y = Math.atan2(cp.x - b.center.x, cp.z - b.center.z);
+  }
+}
+
+// ---------------- Selection rings ----------------
+function makeRing(parent, diameter) {
+  const ring = BABYLON.MeshBuilder.CreateTorus('selRing', { diameter, thickness: 0.09, tessellation: 28 }, scene);
+  ring.parent = parent; ring.position.y = 0.06; ring.material = M.ring; ring.isPickable = false;
+  ring.setEnabled(false);
+  return ring;
+}
+
+// ---------------- Building meshes ----------------
+function stoneMat(owner) { return owner === 'player' ? M.stoneP : M.stoneE; }
+function roofMat(owner) { return owner === 'player' ? M.roofP : M.roofE; }
+
+function buildMesh(key, owner, root) {
+  const sm = stoneMat(owner), rm = roofMat(owner);
+  const parts = [];
+  const add = m => { parts.push(m); m.parent = root; return m; };
+  switch (key) {
+    case 'keep': {
+      const base = add(BABYLON.MeshBuilder.CreateBox('k', { width: 3.4, depth: 3.4, height: 2.6 }, scene));
+      base.position.y = 1.3; base.material = sm;
+      for (const [dx, dz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
+        const c = add(BABYLON.MeshBuilder.CreateCylinder('kc', { diameter: 1.0, height: 3.6 }, scene));
+        c.position.set(dx, 1.8, dz); c.material = sm;
+        const cap = add(BABYLON.MeshBuilder.CreateCylinder('kcap', { diameterBottom: 1.2, diameterTop: 0.9, height: 0.5 }, scene));
+        cap.position.set(dx, 3.85, dz); cap.material = rm;
+      }
+      const top = add(BABYLON.MeshBuilder.CreateBox('kt', { width: 2.2, depth: 2.2, height: 1.2 }, scene));
+      top.position.y = 3.2; top.material = sm;
+      const pole = add(BABYLON.MeshBuilder.CreateCylinder('kp', { diameter: 0.08, height: 1.6 }, scene));
+      pole.position.y = 4.6; pole.material = M.dark;
+      const flag = add(BABYLON.MeshBuilder.CreateBox('kf', { width: 0.8, height: 0.45, depth: 0.04 }, scene));
+      flag.position.set(0.42, 5.1, 0); flag.material = rm;
+      break;
+    }
+    case 'wall': {
+      const w = add(BABYLON.MeshBuilder.CreateBox('w', { width: 1.95, depth: 1.95, height: 1.5 }, scene));
+      w.position.y = 0.75; w.material = sm;
+      for (let k = -1; k <= 1; k++) {
+        const cren = add(BABYLON.MeshBuilder.CreateBox('wc', { width: 0.4, depth: 1.95, height: 0.35 }, scene));
+        cren.position.set(k * 0.7, 1.67, 0); cren.material = sm;
+      }
+      break;
+    }
+    case 'tower': {
+      const t = add(BABYLON.MeshBuilder.CreateCylinder('t', { diameter: 1.7, height: 3.2, tessellation: 10 }, scene));
+      t.position.y = 1.6; t.material = sm;
+      const top = add(BABYLON.MeshBuilder.CreateCylinder('tt', { diameter: 2.0, height: 0.5, tessellation: 10 }, scene));
+      top.position.y = 3.45; top.material = sm;
+      const roof = add(BABYLON.MeshBuilder.CreateCylinder('tr', { diameterBottom: 1.4, diameterTop: 0, height: 0.9, tessellation: 10 }, scene));
+      roof.position.y = 4.1; roof.material = rm;
+      break;
+    }
+    case 'granary': {
+      const b = add(BABYLON.MeshBuilder.CreateBox('g', { width: 1.7, depth: 1.7, height: 1.1 }, scene));
+      b.position.y = 0.55; b.material = M.wood;
+      const roof = add(BABYLON.MeshBuilder.CreateCylinder('gr', { diameterBottom: 2.3, diameterTop: 0, height: 1.0, tessellation: 4 }, scene));
+      roof.position.y = 1.6; roof.rotation.y = Math.PI / 4; roof.material = rm;
+      break;
+    }
+    case 'farm': {
+      const field = add(BABYLON.MeshBuilder.CreateBox('f', { width: 1.9, depth: 1.9, height: 0.12 }, scene));
+      field.position.y = 0.06; field.material = M.crops;
+      for (let k = 0; k < 4; k++) {
+        const row = add(BABYLON.MeshBuilder.CreateBox('fr', { width: 1.7, depth: 0.18, height: 0.18 }, scene));
+        row.position.set(0, 0.2, -0.66 + k * 0.44); row.material = M.grass;
+      }
+      const hut = add(BABYLON.MeshBuilder.CreateBox('fh', { width: 0.6, depth: 0.6, height: 0.5 }, scene));
+      hut.position.set(0.6, 0.37, 0.6); hut.material = M.wood;
+      break;
+    }
+    case 'quarry': {
+      const b = add(BABYLON.MeshBuilder.CreateBox('q', { width: 1.6, depth: 1.2, height: 0.8 }, scene));
+      b.position.y = 0.4; b.material = M.wood;
+      for (let k = 0; k < 3; k++) {
+        const r = add(BABYLON.MeshBuilder.CreateSphere('qr', { diameter: 0.5 + k * 0.18, segments: 4 }, scene));
+        r.position.set(-0.5 + k * 0.5, 0.25, 0.65); r.material = M.rock;
+      }
+      const arm = add(BABYLON.MeshBuilder.CreateBox('qa', { width: 0.15, depth: 1.4, height: 0.15 }, scene));
+      arm.position.set(0.5, 1.0, 0); arm.rotation.x = -0.5; arm.material = M.dark;
+      break;
+    }
+    case 'barracks': {
+      const b = add(BABYLON.MeshBuilder.CreateBox('b', { width: 1.9, depth: 1.5, height: 1.2 }, scene));
+      b.position.y = 0.6; b.material = sm;
+      const roof = add(BABYLON.MeshBuilder.CreateCylinder('br', { diameter: 1.9, height: 1.9, tessellation: 3 }, scene));
+      roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2;
+      roof.position.y = 1.55; roof.scaling.y = 1.0; roof.material = rm;
+      const door = add(BABYLON.MeshBuilder.CreateBox('bd', { width: 0.5, depth: 0.1, height: 0.7 }, scene));
+      door.position.set(0, 0.35, 0.78); door.material = M.dark;
+      break;
+    }
+    case 'market': {
+      const b = add(BABYLON.MeshBuilder.CreateBox('m', { width: 1.7, depth: 1.7, height: 0.7 }, scene));
+      b.position.y = 0.35; b.material = M.wood;
+      const roof = add(BABYLON.MeshBuilder.CreateCylinder('mr', { diameterBottom: 2.4, diameterTop: 0.3, height: 1.1, tessellation: 8 }, scene));
+      roof.position.y = 1.45; roof.material = rm;
+      for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
+        const p = add(BABYLON.MeshBuilder.CreateCylinder('mp', { diameter: 0.12, height: 1.0 }, scene));
+        p.position.set(dx, 0.85, dz); p.material = M.dark;
+      }
+      break;
+    }
+  }
+  return parts;
+}
+
+function canPlace(key, ti, tj) {
+  const def = BUILDINGS[key];
+  for (let a = 0; a < def.size; a++) for (let b = 0; b < def.size; b++) {
+    const i = ti + a, j = tj + b;
+    if (!inGrid(i, j)) return false;
+    if (grid[i][j].type === 'oasis') return false;
+    if (grid[i][j].building) return false;
+  }
+  // don't drop a building on top of units
+  const cx = tileToWorld(ti) + (def.size - 1) * TILE / 2;
+  const cz = tileToWorld(tj) + (def.size - 1) * TILE / 2;
+  for (const u of state.units) {
+    if (Math.abs(u.pos.x - cx) < def.size && Math.abs(u.pos.z - cz) < def.size) return false;
+  }
+  return true;
+}
+
+function placeBuilding(key, ti, tj, owner, free) {
+  const def = BUILDINGS[key];
+  if (!canPlace(key, ti, tj)) return null;
+  if (!free && !spend(def.cost)) return null;
+  const root = new BABYLON.TransformNode('bldg_' + key, scene);
+  const cx = tileToWorld(ti) + (def.size - 1) * TILE / 2;
+  const cz = tileToWorld(tj) + (def.size - 1) * TILE / 2;
+  root.position.set(cx, 0, cz);
+  const parts = buildMesh(key, owner, root);
+  const b = {
+    isBuilding: true, key, def, owner,
+    ti, tj, size: def.size,
+    center: { x: cx, z: cz },
+    hp: def.hp, maxHp: def.hp,
+    root, parts, cd: 0,
+    bar: null, ring: null,
+  };
+  b.bar = makeHealthBar(root, key === 'keep' ? 5.6 : 3.0, def.size * 1.6);
+  updateHealthBar(b);
+  for (const p of parts) { p.metadata = { entity: b }; shadowGen.addShadowCaster(p); }
+  for (let a = 0; a < def.size; a++) for (let bb = 0; bb < def.size; bb++) grid[ti + a][tj + bb].building = b;
+  state.buildings.push(b);
+  if (!free) dustBurst(cx, cz);
+  return b;
+}
+
+function destroyEntity(e) {
+  if (e.isBuilding) {
+    for (let a = 0; a < e.size; a++) for (let b = 0; b < e.size; b++) {
+      const i = e.ti + a, j = e.tj + b;
+      if (inGrid(i, j) && grid[i][j].building === e) grid[i][j].building = null;
+    }
+    state.buildings = state.buildings.filter(x => x !== e);
+    dustBurst(e.center.x, e.center.z);
+    if (e.key === 'keep') checkWinLose(e.owner);
+  } else {
+    state.units = state.units.filter(x => x !== e);
+  }
+  state.selected = state.selected.filter(x => x !== e);
+  if (e.ring) e.ring.dispose();
+  e.root.dispose();
+  refreshSelInfo();
+}
+
+function applyDamage(target, dmg) {
+  if (state.gameOver || target.hp <= 0) return;
+  target.hp -= dmg;
+  updateHealthBar(target);
+  if (target.hp <= 0) destroyEntity(target);
+}
+
+function checkWinLose(deadKeepOwner) {
+  const alive = state.buildings.some(b => b.key === 'keep' && b.owner === deadKeepOwner);
+  if (alive) return;
+  state.gameOver = true;
+  const win = deadKeepOwner === 'enemy';
+  document.getElementById('gameOverTitle').textContent = win ? '🏆 Victory!' : '💀 Defeat';
+  document.getElementById('gameOverSub').textContent = win
+    ? 'The enemy lord\'s keep lies in ruins. The desert is yours.'
+    : 'Your keep has fallen to the enemy lord.';
+  document.getElementById('gameOver').style.display = 'flex';
+}
+
+// ---------------- Unit meshes ----------------
+function unitMesh(key, owner, model) {
+  const body = owner === 'player' ? M.bodyP : M.bodyE;
+  const parts = [];
+  const add = m => { parts.push(m); m.parent = model; return m; };
+  if (key === 'catapult') {
+    const base = add(BABYLON.MeshBuilder.CreateBox('cb', { width: 0.9, depth: 1.3, height: 0.3 }, scene));
+    base.position.y = 0.4; base.material = M.wood;
+    for (const [dx, dz] of [[-0.5, -0.45], [0.5, -0.45], [-0.5, 0.45], [0.5, 0.45]]) {
+      const w = add(BABYLON.MeshBuilder.CreateCylinder('cw', { diameter: 0.5, height: 0.12, tessellation: 10 }, scene));
+      w.rotation.z = Math.PI / 2; w.position.set(dx, 0.25, dz); w.material = M.dark;
+    }
+    const arm = add(BABYLON.MeshBuilder.CreateBox('ca', { width: 0.12, depth: 1.3, height: 0.12 }, scene));
+    arm.position.y = 0.75; arm.rotation.x = -0.6; arm.material = body;
+    const bucket = add(BABYLON.MeshBuilder.CreateSphere('cs', { diameter: 0.3, segments: 5 }, scene));
+    bucket.position.set(0, 1.05, -0.55); bucket.material = M.rock;
+    return { parts, h: 1.5 };
+  }
+  const big = key === 'knight';
+  const torso = add(BABYLON.MeshBuilder.CreateBox('ut', { width: big ? 0.55 : 0.42, depth: big ? 0.4 : 0.3, height: big ? 0.8 : 0.62 }, scene));
+  torso.position.y = big ? 0.75 : 0.6; torso.material = body;
+  const head = add(BABYLON.MeshBuilder.CreateSphere('uh', { diameter: big ? 0.4 : 0.34, segments: 6 }, scene));
+  head.position.y = big ? 1.36 : 1.1; head.material = M.skin;
+  const legs = add(BABYLON.MeshBuilder.CreateBox('ul', { width: big ? 0.45 : 0.34, depth: big ? 0.32 : 0.24, height: 0.36 }, scene));
+  legs.position.y = 0.18; legs.material = M.dark;
+  if (key === 'spearman') {
+    const spear = add(BABYLON.MeshBuilder.CreateCylinder('us', { diameter: 0.05, height: 1.6 }, scene));
+    spear.position.set(0.3, 0.85, 0); spear.material = M.wood;
+    const tip = add(BABYLON.MeshBuilder.CreateCylinder('ust', { diameterBottom: 0.12, diameterTop: 0, height: 0.22 }, scene));
+    tip.position.set(0.3, 1.75, 0); tip.material = M.rock;
+  } else if (key === 'archer') {
+    const bow = add(BABYLON.MeshBuilder.CreateTorus('ub', { diameter: 0.55, thickness: 0.04, tessellation: 12 }, scene));
+    bow.rotation.x = Math.PI / 2; bow.scaling.z = 0.5;
+    bow.position.set(0.3, 0.8, 0.1); bow.material = M.wood;
+  } else if (key === 'knight') {
+    const helm = add(BABYLON.MeshBuilder.CreateCylinder('uk', { diameterBottom: 0.42, diameterTop: 0.1, height: 0.35 }, scene));
+    helm.position.y = 1.62; helm.material = body;
+    const sword = add(BABYLON.MeshBuilder.CreateBox('usw', { width: 0.08, depth: 0.08, height: 1.0 }, scene));
+    sword.position.set(0.38, 0.95, 0); sword.material = M.rock;
+  }
+  return { parts, h: big ? 2.0 : 1.6 };
+}
+
+function spawnUnit(key, owner, x, z) {
+  const def = UNITS[key];
+  const root = new BABYLON.TransformNode('unit_' + key, scene);
+  root.position.set(x, 0, z);
+  const model = new BABYLON.TransformNode('model', scene);
+  model.parent = root;
+  const { parts, h } = unitMesh(key, owner, model);
+  const u = {
+    isBuilding: false, key, def, owner,
+    pos: root.position,           // alias — root.position IS the unit position
+    hp: def.hp, maxHp: def.hp,
+    cd: 0, moveOrder: null, attackTarget: null,
+    root, model, parts,
+    bar: makeHealthBar(root, h, 0.9),
+    ring: makeRing(root, key === 'catapult' ? 1.8 : 1.2),
+    walkPhase: Math.random() * 6,
+  };
+  updateHealthBar(u);
+  for (const p of parts) { p.metadata = { entity: u }; shadowGen.addShadowCaster(p); }
+  state.units.push(u);
+  return u;
+}
+
+// ---------------- Movement / combat ----------------
+function tileBlocked(x, z, mover) {
+  const i = worldToTile(x), j = worldToTile(z);
+  if (!inGrid(i, j)) return true;
+  const t = grid[i][j];
+  if (t.type === 'oasis') return true;
+  if (t.building && t.building !== mover.attackTarget) return true;
+  return false;
+}
+
+function moveToward(u, dest, dt) {
+  const dx = dest.x - u.pos.x, dz = dest.z - u.pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.05) return;
+  let dirX = dx / d, dirZ = dz / d;
+  const step = u.def.speed * dt;
+  // basic obstacle steering: try direct, then ±45°, ±90°
+  const angles = [0, 0.785, -0.785, 1.57, -1.57];
+  for (const a of angles) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const rx = dirX * ca - dirZ * sa, rz = dirX * sa + dirZ * ca;
+    const nx = u.pos.x + rx * step, nz = u.pos.z + rz * step;
+    if (!tileBlocked(nx + rx * 0.4, nz + rz * 0.4, u)) {
+      u.pos.x = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, nx));
+      u.pos.z = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, nz));
+      u.model.rotation.y = Math.atan2(rx, rz);
+      u.walkPhase += dt * 11;
+      u.model.position.y = Math.abs(Math.sin(u.walkPhase)) * 0.08;
+      return;
+    }
+  }
+}
+
+function attackDistance(u, target) {
+  const tp = entityPos(target);
+  const pad = target.isBuilding ? target.size * TILE * 0.55 : 0.35;
+  return dist2(u.pos, tp) - pad;
+}
+
+function nearestHostile(u, range, includeBuildings) {
+  let best = null, bd = range;
+  for (const o of state.units) {
+    if (o.owner === u.owner || o.hp <= 0) continue;
+    const d = dist2(u.pos, o.pos);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (includeBuildings) {
+    for (const b of state.buildings) {
+      if (b.owner === u.owner || b.hp <= 0) continue;
+      const d = dist2(u.pos, b.center);
+      if (d < bd) { bd = d; best = b; }
+    }
+  }
+  return best;
+}
+
+function doAttack(u, target) {
+  let dmg = u.def.dmg;
+  if (target.isBuilding && u.def.bldgMult) dmg *= u.def.bldgMult;
+  if (u.def.projectile) {
+    spawnProjectile(u.pos.x, 1.0, u.pos.z, target, u.def.projectile, dmg);
+  } else {
+    applyDamage(target, dmg);
+  }
+}
+
+function updateUnit(u, dt) {
+  u.cd -= dt;
+  if (u.attackTarget && u.attackTarget.hp <= 0) u.attackTarget = null;
+
+  if (!u.attackTarget && !u.moveOrder) {
+    u.attackTarget = nearestHostile(u, AGGRO, u.owner === 'enemy');
+    if (!u.attackTarget && u.owner === 'enemy') {
+      u.attackTarget = nearestHostile(u, 9999, true); // march on the player
+    }
+  }
+
+  if (u.attackTarget) {
+    const tp = entityPos(u.attackTarget);
+    if (attackDistance(u, u.attackTarget) <= u.def.range) {
+      u.model.rotation.y = Math.atan2(tp.x - u.pos.x, tp.z - u.pos.z);
+      u.model.position.y = 0;
+      if (u.cd <= 0) { u.cd = u.def.cd; doAttack(u, u.attackTarget); }
+    } else {
+      moveToward(u, tp, dt);
+    }
+  } else if (u.moveOrder) {
+    if (dist2(u.pos, u.moveOrder) < 0.35) { u.moveOrder = null; u.model.position.y = 0; }
+    else moveToward(u, u.moveOrder, dt);
+  }
+}
+
+function updateTower(b, dt) {
+  if (!b.def.attack) return;
+  b.cd -= dt;
+  if (b.cd > 0) return;
+  let best = null, bd = b.def.attack.range;
+  for (const u of state.units) {
+    if (u.owner === b.owner || u.hp <= 0) continue;
+    const d = dist2(b.center, u.pos);
+    if (d < bd) { bd = d; best = u; }
+  }
+  if (best) {
+    b.cd = b.def.attack.cd;
+    spawnProjectile(b.center.x, b.key === 'keep' ? 4.5 : 3.6, b.center.z, best, 'arrow', b.def.attack.dmg);
+  }
+}
+
+// ---------------- Projectiles ----------------
+function spawnProjectile(x, y, z, target, kind, dmg) {
+  let mesh;
+  if (kind === 'stone') {
+    mesh = BABYLON.MeshBuilder.CreateSphere('proj', { diameter: 0.38, segments: 5 }, scene);
+    mesh.material = M.rock;
+  } else {
+    mesh = BABYLON.MeshBuilder.CreateBox('proj', { width: 0.05, height: 0.05, depth: 0.5 }, scene);
+    mesh.material = M.dark;
+  }
+  mesh.isPickable = false;
+  mesh.position.set(x, y, z);
+  const tp = entityPos(target);
+  state.projectiles.push({
+    mesh, target, dmg, kind,
+    from: { x, y, z }, to: { x: tp.x, y: 0.8, z: tp.z },
+    t: 0, dur: Math.max(0.15, dist2({ x, z }, tp) / (kind === 'stone' ? 9 : 22)),
+  });
+}
+
+function updateProjectiles(dt) {
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    // home in on a moving target while it lives
+    if (p.target.hp > 0) { const tp = entityPos(p.target); p.to.x = tp.x; p.to.z = tp.z; }
+    p.t += dt / p.dur;
+    const t = Math.min(1, p.t);
+    const arc = (p.kind === 'stone' ? 2.2 : 0.6) * Math.sin(Math.PI * t);
+    p.mesh.position.set(
+      p.from.x + (p.to.x - p.from.x) * t,
+      p.from.y + (p.to.y - p.from.y) * t + arc,
+      p.from.z + (p.to.z - p.from.z) * t
+    );
+    p.mesh.lookAt(new BABYLON.Vector3(p.to.x, p.to.y, p.to.z));
+    if (p.t >= 1) {
+      if (p.target.hp > 0) applyDamage(p.target, p.dmg);
+      if (p.kind === 'stone') dustBurst(p.to.x, p.to.z, 0.5);
+      p.mesh.dispose();
+      state.projectiles.splice(i, 1);
+    }
+  }
+}
+
+// ---------------- Dust particles ----------------
+const dustTexture = (() => {
+  const dt = new BABYLON.DynamicTexture('dustTex', { width: 64, height: 64 }, scene, false);
+  const ctx = dt.getContext();
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,240,210,1)');
+  g.addColorStop(1, 'rgba(255,240,210,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  dt.update();
+  dt.hasAlpha = true;
+  return dt;
+})();
+
+function dustBurst(x, z, scale) {
+  const s = scale || 1;
+  const ps = new BABYLON.ParticleSystem('dust', 120, scene);
+  ps.particleTexture = dustTexture;
+  ps.emitter = new BABYLON.Vector3(x, 0.2, z);
+  ps.minEmitBox = new BABYLON.Vector3(-0.8 * s, 0, -0.8 * s);
+  ps.maxEmitBox = new BABYLON.Vector3(0.8 * s, 0.3, 0.8 * s);
+  ps.color1 = new BABYLON.Color4(0.85, 0.72, 0.5, 0.8);
+  ps.color2 = new BABYLON.Color4(0.75, 0.6, 0.4, 0.6);
+  ps.colorDead = new BABYLON.Color4(0.7, 0.6, 0.45, 0);
+  ps.minSize = 0.3 * s; ps.maxSize = 0.9 * s;
+  ps.minLifeTime = 0.3; ps.maxLifeTime = 0.8;
+  ps.emitRate = 300;
+  ps.direction1 = new BABYLON.Vector3(-1, 2, -1);
+  ps.direction2 = new BABYLON.Vector3(1, 3, 1);
+  ps.minEmitPower = 0.5; ps.maxEmitPower = 1.5;
+  ps.gravity = new BABYLON.Vector3(0, -3, 0);
+  ps.targetStopDuration = 0.25;
+  ps.disposeOnStop = true;
+  ps.start();
+}
+
+// ---------------- Economy ----------------
+function canAfford(cost) { return Object.entries(cost).every(([k, v]) => state.res[k] >= v); }
+function spend(cost) {
+  if (!canAfford(cost)) { toast('Not enough resources!', true); return false; }
+  for (const [k, v] of Object.entries(cost)) state.res[k] -= v;
+  updateResUI();
+  return true;
+}
+function collectIncome() {
+  for (const b of state.buildings) {
+    if (b.owner !== 'player' || !b.def.income) continue;
+    for (const [k, v] of Object.entries(b.def.income)) {
+      let amt = v;
+      if (b.key === 'quarry' && grid[b.ti][b.tj].type === 'rock') amt *= 2;
+      state.res[k] += amt;
+    }
+  }
+  updateResUI();
+}
+
+// ---------------- Enemy AI waves ----------------
+function waveComposition(n) {
+  const list = [];
+  const count = Math.min(14, 2 + Math.floor(n * 1.5));
+  for (let i = 0; i < count; i++) {
+    if (n >= 4 && i % 5 === 0) list.push('catapult');
+    else if (n >= 3 && i % 3 === 0) list.push('knight');
+    else if (n >= 2 && i % 2 === 0) list.push('archer');
+    else list.push('spearman');
+  }
+  return list;
+}
+
+function launchWave() {
+  state.wave++;
+  const enemyKeep = state.buildings.find(b => b.key === 'keep' && b.owner === 'enemy');
+  if (!enemyKeep) return;
+  const comp = waveComposition(state.wave);
+  for (const key of comp) {
+    const ang = Math.random() * Math.PI * 2;
+    const r = 3.5 + Math.random() * 2;
+    let x = enemyKeep.center.x + Math.cos(ang) * r;
+    let z = enemyKeep.center.z + Math.sin(ang) * r;
+    x = Math.max(-HALF + 1, Math.min(HALF - 1, x));
+    z = Math.max(-HALF + 1, Math.min(HALF - 1, z));
+    spawnUnit(key, 'enemy', x, z);
+  }
+  toast(`⚔️ Wave ${state.wave} — the enemy lord attacks! (${comp.length} troops)`, true);
+  state.nextWave = Math.max(30, 50 - state.wave * 2);
+}
+
+// ---------------- HUD ----------------
+function costStr(cost) {
+  const ic = { gold: '🪙', food: '🍖', wood: '🪵', stone: '🪨' };
+  return Object.entries(cost).map(([k, v]) => `${v}${ic[k]}`).join(' ');
+}
+function updateResUI() {
+  document.getElementById('resGold').textContent = Math.floor(state.res.gold);
+  document.getElementById('resFood').textContent = Math.floor(state.res.food);
+  document.getElementById('resWood').textContent = Math.floor(state.res.wood);
+  document.getElementById('resStone').textContent = Math.floor(state.res.stone);
+}
+function toast(msg, bad) {
+  const d = document.createElement('div');
+  d.className = 'toast' + (bad ? ' bad' : '');
+  d.textContent = msg;
+  document.getElementById('toasts').appendChild(d);
+  setTimeout(() => d.remove(), 3100);
+}
+
+const bottomBar = document.getElementById('bottomBar');
+for (const [key, def] of Object.entries(BUILDINGS)) {
+  const btn = document.createElement('button');
+  btn.className = 'palBtn';
+  btn.id = 'pal_' + key;
+  const inc = def.income ? ` +${Object.entries(def.income).map(([k, v]) => v + { gold: '🪙', food: '🍖', wood: '🪵', stone: '🪨' }[k]).join(' ')}` : '';
+  btn.innerHTML = `<span class="ic">${def.icon}</span>${def.name}<span class="cost">${costStr(def.cost)}${inc}</span>`;
+  btn.title = def.name + (def.note ? ' — ' + def.note : '');
+  btn.onclick = () => setBuildMode(state.buildMode === key ? null : key);
+  bottomBar.appendChild(btn);
+}
+
+const trainBtns = document.getElementById('trainBtns');
+for (const [key, def] of Object.entries(UNITS)) {
+  const btn = document.createElement('button');
+  btn.className = 'trainBtn';
+  btn.innerHTML = `<span>${def.icon} ${def.name}</span><span class="cost">${costStr(def.cost)}</span>`;
+  btn.onclick = () => trainUnit(key);
+  trainBtns.appendChild(btn);
+}
+
+document.getElementById('selectAllBtn').onclick = selectAllTroops;
+
+function trainUnit(key) {
+  if (state.gameOver) return;
+  const barracks = state.buildings.find(b => b.key === 'barracks' && b.owner === 'player');
+  if (!barracks) { toast('Build a Barracks first!', true); return; }
+  if (state.units.filter(u => u.owner === 'player').length >= 30) { toast('Troop limit reached (30)', true); return; }
+  if (!spend(UNITS[key].cost)) return;
+  // find a free spot next to the barracks
+  for (const [di, dj] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    const i = barracks.ti + di, j = barracks.tj + dj;
+    if (inGrid(i, j) && !grid[i][j].building && grid[i][j].type !== 'oasis') {
+      const u = spawnUnit(key, 'player', tileToWorld(i), tileToWorld(j));
+      u.moveOrder = { x: tileToWorld(i) + Math.random() - 0.5, z: tileToWorld(j) + Math.random() - 0.5 };
+      toast(`${UNITS[key].icon} ${UNITS[key].name} trained`);
+      return;
+    }
+  }
+  toast('No room next to the Barracks!', true);
+}
+
+function setBuildMode(key) {
+  state.buildMode = key;
+  for (const k of Object.keys(BUILDINGS)) {
+    document.getElementById('pal_' + k).classList.toggle('sel', k === key);
+  }
+  ghost.setEnabled(false);
+  if (key) clearSelection();
+}
+
+function clearSelection() {
+  for (const e of state.selected) if (e.ring) e.ring.setEnabled(false);
+  state.selected = [];
+  refreshSelInfo();
+}
+
+function select(entities) {
+  clearSelection();
+  state.selected = entities;
+  for (const e of entities) {
+    if (!e.ring && e.isBuilding) e.ring = makeRing(e.root, e.size * TILE * 1.15);
+    if (e.ring) e.ring.setEnabled(true);
+  }
+  refreshSelInfo();
+}
+
+function selectAllTroops() {
+  const troops = state.units.filter(u => u.owner === 'player');
+  if (!troops.length) { toast('You have no troops', true); return; }
+  setBuildMode(null);
+  select(troops);
+}
+
+function refreshSelInfo() {
+  const el = document.getElementById('selInfo');
+  if (!state.selected.length) {
+    el.innerHTML = 'Nothing selected.<br>Left-click a unit or building.';
+    return;
+  }
+  if (state.selected.length > 1) {
+    el.innerHTML = `<b>${state.selected.length} troops selected</b><br>Right-click to move or attack.`;
+    return;
+  }
+  const e = state.selected[0];
+  const pct = Math.max(0, Math.round(e.hp / e.maxHp * 100));
+  let html = `<b>${e.def.icon} ${e.def.name}</b> <span style="color:${e.owner === 'player' ? '#9cf' : '#f99'}">(${e.owner})</span><br>`;
+  html += `HP ${Math.max(0, Math.ceil(e.hp))} / ${e.maxHp}<div class="hpbar"><i style="width:${pct}%"></i></div>`;
+  if (e.isBuilding && e.def.income) html += `<br>Produces: ${Object.entries(e.def.income).map(([k, v]) => `+${v} ${k}`).join(', ')} / 5s`;
+  if (e.isBuilding && e.key === 'barracks') html += `<br>Trains troops — use buttons below.`;
+  if (e.isBuilding && e.def.attack) html += `<br>Shoots arrows at enemies in range.`;
+  if (!e.isBuilding) html += `<br>DMG ${e.def.dmg} • Range ${e.def.range} • Right-click to order.`;
+  el.innerHTML = html;
+}
+
+// ---------------- Ghost placement preview ----------------
+const ghost = BABYLON.MeshBuilder.CreateBox('ghost', { width: TILE, depth: TILE, height: 0.15 }, scene);
+ghost.isPickable = false;
+ghost.setEnabled(false);
+
+function updateGhost(pick) {
+  if (!state.buildMode || !pick || !pick.hit || !pick.pickedMesh || !pick.pickedMesh.metadata || !pick.pickedMesh.metadata.tile) {
+    ghost.setEnabled(false);
+    return null;
+  }
+  const { i, j } = pick.pickedMesh.metadata.tile;
+  const def = BUILDINGS[state.buildMode];
+  const ok = canPlace(state.buildMode, i, j);
+  ghost.setEnabled(true);
+  ghost.scaling.x = def.size; ghost.scaling.z = def.size;
+  ghost.position.set(
+    tileToWorld(i) + (def.size - 1) * TILE / 2, 0.1,
+    tileToWorld(j) + (def.size - 1) * TILE / 2
+  );
+  ghost.material = ok ? M.ghostOk : M.ghostBad;
+  return { i, j, ok };
+}
+
+// ---------------- Input ----------------
+let panning = false, lastPX = 0, lastPY = 0;
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('pointerdown', e => {
+  if (state.gameOver) return;
+  if (e.button === 1) { // middle: pan
+    panning = true; lastPX = e.clientX; lastPY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    return;
+  }
+  const pick = scene.pick(scene.pointerX, scene.pointerY);
+  if (e.button === 0) onLeftClick(pick);
+  else if (e.button === 2) onRightClick(pick);
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (panning) {
+    const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+    lastPX = e.clientX; lastPY = e.clientY;
+    panCamera(dx, dy);
+    return;
+  }
+  if (state.buildMode) {
+    updateGhost(scene.pick(scene.pointerX, scene.pointerY));
+  }
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (e.button === 1) { panning = false; canvas.releasePointerCapture(e.pointerId); }
+});
+
+canvas.addEventListener('wheel', e => {
+  camera.radius = Math.max(14, Math.min(70, camera.radius * (e.deltaY > 0 ? 1.1 : 0.9)));
+  e.preventDefault();
+}, { passive: false });
+
+function panCamera(dx, dy) {
+  const fwd = camera.getTarget().subtract(camera.position); fwd.y = 0; fwd.normalize();
+  const right = new BABYLON.Vector3(-fwd.z, 0, fwd.x);
+  const s = camera.radius * 0.0016;
+  const t = camera.getTarget().add(right.scale(-dx * s)).add(fwd.scale(dy * s));
+  t.x = Math.max(-HALF, Math.min(HALF, t.x));
+  t.z = Math.max(-HALF, Math.min(HALF, t.z));
+  camera.setTarget(t);
+}
+
+function pickedEntity(pick) {
+  if (pick && pick.hit && pick.pickedMesh && pick.pickedMesh.metadata && pick.pickedMesh.metadata.entity) {
+    return pick.pickedMesh.metadata.entity;
+  }
+  return null;
+}
+
+function onLeftClick(pick) {
+  // placing a building?
+  if (state.buildMode) {
+    const g = updateGhost(pick);
+    if (g && g.ok) {
+      const b = placeBuilding(state.buildMode, g.i, g.j, 'player');
+      if (b) {
+        toast(`${b.def.icon} ${b.def.name} built`);
+        if (!canAfford(BUILDINGS[state.buildMode].cost)) setBuildMode(null);
+      }
+    }
+    return;
+  }
+  const ent = pickedEntity(pick);
+  if (ent) select([ent]);
+  else clearSelection();
+}
+
+function onRightClick(pick) {
+  if (state.buildMode) { setBuildMode(null); return; }
+  const troops = state.selected.filter(e => !e.isBuilding && e.owner === 'player');
+  if (!troops.length) return;
+  const ent = pickedEntity(pick);
+  if (ent && ent.owner === 'enemy') {
+    for (const u of troops) { u.attackTarget = ent; u.moveOrder = null; }
+    toast(`Attack ${ent.def.name}!`);
+    return;
+  }
+  if (pick && pick.hit && pick.pickedPoint) {
+    const p = pick.pickedPoint;
+    troops.forEach((u, idx) => {
+      const ang = idx * 2.4, r = Math.sqrt(idx) * 0.9;
+      u.moveOrder = { x: p.x + Math.cos(ang) * r, z: p.z + Math.sin(ang) * r };
+      u.attackTarget = null;
+    });
+  }
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === 'Escape') { setBuildMode(null); clearSelection(); }
+  if (e.key === 'a' || e.key === 'A') selectAllTroops();
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// ---------------- Minimap ----------------
+const mm = document.getElementById('minimap');
+const mmCtx = mm.getContext('2d');
+const MM = mm.width / GRID;
+
+function drawMinimap() {
+  for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+    const t = grid[i][j].type;
+    mmCtx.fillStyle = t === 'oasis' ? '#3f7fbf' : t === 'rock' ? '#8a7f70' : '#d8b36a';
+    mmCtx.fillRect(i * MM, (GRID - 1 - j) * MM, MM, MM);
+  }
+  for (const b of state.buildings) {
+    mmCtx.fillStyle = b.owner === 'player' ? '#3d6fd1' : '#d14a3d';
+    const s = b.size * MM;
+    mmCtx.fillRect(b.ti * MM, (GRID - b.tj - b.size) * MM, s, s);
+  }
+  for (const u of state.units) {
+    mmCtx.fillStyle = u.owner === 'player' ? '#9cf' : '#f88';
+    const i = u.pos.x / TILE + GRID / 2, j = u.pos.z / TILE + GRID / 2;
+    mmCtx.fillRect(i * MM - 1.5, (GRID - j) * MM - 1.5, 3, 3);
+  }
+  // camera target marker
+  const ct = camera.getTarget();
+  const ci = ct.x / TILE + GRID / 2, cj = ct.z / TILE + GRID / 2;
+  mmCtx.strokeStyle = '#fff';
+  mmCtx.strokeRect(ci * MM - 8, (GRID - cj) * MM - 8, 16, 16);
+}
+
+mm.addEventListener('pointerdown', e => {
+  const r = mm.getBoundingClientRect();
+  const i = (e.clientX - r.left) / r.width * GRID;
+  const j = GRID - (e.clientY - r.top) / r.height * GRID;
+  const t = camera.getTarget().clone();
+  t.x = (i - GRID / 2) * TILE; t.z = (j - GRID / 2) * TILE;
+  camera.setTarget(t);
+});
+
+// ---------------- Initial layout ----------------
+placeBuilding('keep', 2, 2, 'player', true);
+placeBuilding('keep', 16, 16, 'enemy', true);
+// enemy fort
+placeBuilding('tower', 14, 14, 'enemy', true);
+placeBuilding('tower', 18, 14, 'enemy', true);
+placeBuilding('tower', 14, 18, 'enemy', true);
+for (const [i, j] of [[15, 14], [16, 14], [17, 14], [14, 15], [14, 16], [14, 17]]) {
+  placeBuilding('wall', i, j, 'enemy', true);
+}
+// starting escort
+spawnUnit('spearman', 'player', tileToWorld(5), tileToWorld(2));
+spawnUnit('spearman', 'player', tileToWorld(5), tileToWorld(3));
+spawnUnit('archer', 'player', tileToWorld(2), tileToWorld(5));
+updateResUI();
+toast('🏰 Build your economy — first enemy wave in 60s!');
+
+// ---------------- Main loop ----------------
+let mmTimer = 0;
+scene.registerBeforeRender(() => {
+  const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  if (!state.gameOver) {
+    state.time += dt;
+
+    // economy tick every 5s
+    state.incomeTimer += dt;
+    if (state.incomeTimer >= 5) { state.incomeTimer -= 5; collectIncome(); }
+
+    // wave timer
+    state.nextWave -= dt;
+    if (state.nextWave <= 0) launchWave();
+    document.getElementById('waveNum').textContent = state.wave;
+    document.getElementById('waveTimer').textContent = Math.max(0, Math.ceil(state.nextWave));
+
+    // entities
+    for (const u of state.units.slice()) updateUnit(u, dt);
+    for (const b of state.buildings.slice()) updateTower(b, dt);
+    updateProjectiles(dt);
+
+    // keyboard pan
+    const pan = 14 * dt / (camera.radius * 0.0016);
+    if (keys.ArrowUp) panCamera(0, pan * 0.04);
+    if (keys.ArrowDown) panCamera(0, -pan * 0.04);
+    if (keys.ArrowLeft) panCamera(pan * 0.04, 0);
+    if (keys.ArrowRight) panCamera(-pan * 0.04, 0);
+  }
+  faceBarsToCamera();
+  mmTimer += dt;
+  if (mmTimer > 0.15) { mmTimer = 0; drawMinimap(); }
+});
+
+engine.runRenderLoop(() => scene.render());
+window.addEventListener('resize', () => engine.resize());
+</script>
+</body>
+</html>
